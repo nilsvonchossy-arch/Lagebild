@@ -1,0 +1,29 @@
+{
+ "LEITUNG": {
+  "ref": "stimmen-aufnahmen/LEITUNG.wav",
+  "text": "Selbst der große Chipgigant aus Kalifornien kam dabei ins Wanken. Angeblich wird der neue Parkour ziemlich anspruchsvoll. Würdest du das eher als hell oder als dunkel einstufen?",
+  "source": {
+   "dataset": "Thorsten-Voice/TV-44kHz-Full",
+   "config": "TV-2021.06-Emotional",
+   "license": "CC0-1.0",
+   "speaker": "Thorsten Müller (Thorsten-Voice)",
+   "rows": [
+    {
+     "row": 1825,
+     "style": "surprised | überrascht",
+     "text": "Selbst der große Chipgigant aus Kalifornien kam dabei ins Wanken."
+    },
+    {
+     "row": 1014,
+     "style": "amused | amüsiert",
+     "text": "Angeblich wird der neue Parkour ziemlich anspruchsvoll."
+    },
+    {
+     "row": 194,
+     "style": "surprised | überrascht",
+     "text": "Würdest du das eher als hell oder als dunkel einstufen?"
+    }
+   ]
+  }
+ }
+}

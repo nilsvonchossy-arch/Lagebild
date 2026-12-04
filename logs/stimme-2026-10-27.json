@@ -1,0 +1,29 @@
+{
+ "engine": "voxcpm2",
+ "variante": "echt",
+ "mode": "fortsetzung",
+ "memory": "voll",
+ "sr": 48000,
+ "dtype": "float32",
+ "cpu": "Intel(R) Xeon(R) 6973P-C, bfloat16 nativ: avx512_bf16, amx_bf16",
+ "load_tts_s": 74.2,
+ "load_whisper_s": 5.7,
+ "prep_s": 465.3,
+ "design": {
+  "LAGE": {
+   "seed": 37,
+   "cer": 0
+  },
+  "EINORDNUNG": {
+   "seed": 37,
+   "cer": 0
+  }
+ },
+ "calc_s": 1447.5,
+ "audio_s": 99.7,
+ "rtf": 14.52,
+ "retried": 0,
+ "failed": [],
+ "timeout": false,
+ "problems": []
+}
