@@ -1,0 +1,65 @@
+{
+ "engine": "voxcpm2",
+ "variante": "ausdruck",
+ "mode": "fortsetzung",
+ "memory": "satz",
+ "sr": 48000,
+ "dtype": "float32",
+ "cpu": "AMD EPYC 9V45 96-Core Processor, bfloat16 nativ: avx512_bf16",
+ "load_tts_s": 71,
+ "load_whisper_s": 11.5,
+ "prep_s": 374,
+ "proben": {
+  "LEITUNG-neugierig": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LEITUNG-ueberrascht": {
+   "cer": 2.9,
+   "attempts": 1
+  },
+  "LEITUNG-ernst": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LEITUNG-warm": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LAGE-neugierig": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LAGE-ueberrascht": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LAGE-ernst": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "LAGE-heiter": {
+   "cer": 2,
+   "attempts": 1
+  },
+  "EINORDNUNG-ueberrascht": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "EINORDNUNG-nachdenklich": {
+   "cer": 0,
+   "attempts": 1
+  },
+  "EINORDNUNG-ernst": {
+   "cer": 0,
+   "attempts": 1
+  }
+ },
+ "calc_s": 1200.3,
+ "audio_s": 102.3,
+ "rtf": 11.74,
+ "retried": 0,
+ "failed": [],
+ "timeout": false,
+ "problems": []
+}
