@@ -1,0 +1,19 @@
+{
+ "engine": "voxcpm2",
+ "variante": "fluss",
+ "mode": "fortsetzung",
+ "memory": "voll",
+ "sr": 48000,
+ "dtype": "float32",
+ "cpu": "AMD EPYC 9V74 80-Core Processor, bfloat16 nativ: nein",
+ "load_tts_s": 72.7,
+ "load_whisper_s": 9.1,
+ "prep_s": 38,
+ "calc_s": 2260.1,
+ "audio_s": 103.1,
+ "rtf": 21.91,
+ "retried": 0,
+ "failed": [],
+ "timeout": false,
+ "problems": []
+}
