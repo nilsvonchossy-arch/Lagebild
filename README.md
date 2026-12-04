@@ -16,7 +16,7 @@ Tägliches News-Update als TikTok-Ersatz: animierter Globus, Sprecherstimme mit 
 - `config/themen.json` – Themen, Prioritäten, Suchbegriffe (in der App bearbeitbar)
 - `config/quellen.json` – RSS-Feeds und vertrauenswürdige Domains
 - `config/pipeline.json` – Claude-Modell, Stimmen, Länge
-- `public/demo/` – Demo-Update mit den Prototyp-Meldungen vom 27.10.2026
+- `public/demo/` – Demo-Update mit den Prototyp-Meldungen vom 27.10.2026 (Stimme „Lagebild“ geklont aus [Thorsten-Voice](https://www.thorsten-voice.de) von Thorsten Müller, CC0)
 - `tests/` – Unit-Tests (Vitest)
 - `docs/einrichtung.md` – Konten und Schlüssel einrichten (am iPad)
 - `docs/prototyp.html`, `docs/stilanalyse.md` – Prototyp und Stilanalyse der Vorbilder
