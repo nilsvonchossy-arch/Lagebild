@@ -47,6 +47,7 @@ const { values: args } = parseArgs({
     vertonen: { type: 'string' },
     stimme: { type: 'string' },
     modus: { type: 'string' },
+    variante: { type: 'string' },
     rohdaten: { type: 'boolean', default: false }
   }
 });
@@ -220,9 +221,18 @@ async function voice(b: Briefing, engine: string): Promise<Record<string, unknow
     }
     r = await synthesizeLines(b.script, { key: process.env.AZURE_SPEECH_KEY, region: process.env.AZURE_SPEECH_REGION, voices: pipelineCfg.voices as Record<Role, VoiceSpec> });
   } else {
-    const vcfg = pipelineCfg.voxcpm2 as VoxcpmConfig;
+    let vcfg = pipelineCfg.voxcpm2 as VoxcpmConfig;
+    if (args.variante) {
+      // Stimmtest: Einstellungen einer Variante aus config/stimmen/varianten.json über die aus pipeline.json legen
+      const all = JSON.parse(readFileSync('config/stimmen/varianten.json', 'utf8')) as Record<string, { beschreibung?: string; voxcpm2?: Partial<VoxcpmConfig> }>;
+      const v = all[args.variante];
+      if (!v) throw new Error(`Variante ${args.variante} fehlt in config/stimmen/varianten.json`);
+      log(`Stimmvariante ${args.variante}: ${v.beschreibung ?? ''}`);
+      vcfg = { ...vcfg, ...v.voxcpm2, voices: { ...vcfg.voices, ...v.voxcpm2?.voices } };
+    }
     const mode = args.modus === 'steuerbar' || args.modus === 'fortsetzung' ? args.modus : vcfg.mode;
     r = synthesizeVoxcpm(b.script, { ...vcfg, mode }, join(tmpdir(), 'lagebild-stimme', b.date));
+    if (args.variante) r.report = { variante: args.variante, ...r.report };
   }
   if (r.clips.every((c): c is Clip => c !== null)) {
     b.audio = mixEpisode(b.script, r.clips, OUT, `audio/${b.date}`);

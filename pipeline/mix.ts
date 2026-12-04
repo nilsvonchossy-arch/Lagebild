@@ -1,6 +1,7 @@
-// Mischung der Folge: Zeilen ohne Stille am Rand, gleich laut, Pausen nach den Regeln aus
-// src/shared/script.ts, darunter ein durchgehendes Musikbett (tief, Puls bei 120 BPM, selbst erzeugt,
-// daher ohne Lizenzfrage). Ergebnis: zwei MP3s (mit und ohne Musik) und die Zeitmarken jeder Zeile.
+// Mischung der Folge: Zeilen ohne lange Stille am Rand (Atem und Ausklang bleiben), gleich laut,
+// Pausen nach den Regeln aus src/shared/script.ts, darunter ein leiser Raumklang (keine digitale Stille
+// zwischen den Zeilen) und ein durchgehendes Musikbett (tief, Puls bei 120 BPM, selbst erzeugt, daher
+// ohne Lizenzfrage). Ergebnis: zwei MP3s (mit und ohne Musik) und die Zeitmarken jeder Zeile.
 // ffmpeg übernimmt nur Lautheit (EBU R128) und MP3-Kodierung.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -51,8 +52,11 @@ export function wavBytes(pcm: Float32Array, sr: number): Uint8Array {
   return new Uint8Array(buf);
 }
 
-/** Erstes und letztes Sample über der Schwelle (relativ zur Spitze), mit etwas Rand. */
-export function trimBounds(pcm: Float32Array, sr: number, db = -42, padMs = 30): [number, number] {
+/**
+ * Erstes und letztes Sample über der Schwelle (relativ zur Spitze), mit Rand: vorn knapp (Einatmen
+ * liegt meist schon über der Schwelle), hinten länger, damit das letzte Wort ausklingt statt abzureißen.
+ */
+export function trimBounds(pcm: Float32Array, sr: number, db = -50, padMs = 40, tailMs = 120): [number, number] {
   let peak = 0;
   for (const v of pcm) peak = Math.max(peak, Math.abs(v));
   if (!peak) return [0, pcm.length];
@@ -60,8 +64,30 @@ export function trimBounds(pcm: Float32Array, sr: number, db = -42, padMs = 30):
   let a = 0, b = pcm.length - 1;
   while (a < pcm.length && Math.abs(pcm[a]!) < thr) a++;
   while (b > a && Math.abs(pcm[b]!) < thr) b--;
-  const pad = Math.round((padMs / 1000) * sr);
-  return [Math.max(0, a - pad), Math.min(pcm.length, b + 1 + pad)];
+  return [Math.max(0, a - Math.round((padMs / 1000) * sr)), Math.min(pcm.length, b + 1 + Math.round((tailMs / 1000) * sr))];
+}
+
+/** Weiche Ränder (Viertelsinus), damit an den Schnittstellen nichts knackt. */
+export function fadeGain(k: number, n: number, sr: number, inMs = 10, outMs = 40): number {
+  const fi = (inMs / 1000) * sr, fo = (outMs / 1000) * sr;
+  const g = Math.min(1, k / fi, (n - 1 - k) / fo);
+  return g >= 1 ? 1 : Math.sin((Math.max(0, g) * Math.PI) / 2);
+}
+
+/** Raumklang: sehr leises, tiefpassgefiltertes Rauschen (fester Zufall), damit Pausen nach Raum klingen und nicht nach Schnitt. */
+export function roomTone(n: number, sr: number, db = -62): Float32Array {
+  const out = new Float32Array(n);
+  let seed = 12345, lp = 0, e = 0;
+  const a = Math.exp((-2 * Math.PI * 2500) / sr);
+  for (let i = 0; i < n; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    lp = a * lp + (1 - a) * (seed / 0xffffffff * 2 - 1);
+    out[i] = lp;
+    e += lp * lp;
+  }
+  const g = 10 ** (db / 20) / (Math.sqrt(e / Math.max(1, n)) || 1);
+  for (let i = 0; i < n; i++) out[i]! *= g;
+  return out;
 }
 
 /** Verstärkung, damit die lauten Teile einer Zeile bei `targetDb` RMS liegen; Spitzen bleiben unter -1 dBFS. */
@@ -86,6 +112,7 @@ export function levelGain(pcm: Float32Array, targetDb = -20): number {
 /**
  * Musikbett: zwei leicht verstimmte Sägezähne bei 55 Hz (nur tiefe Obertöne, langsam atmend),
  * ein leiser Ton bei 110 Hz für kleine Lautsprecher und ein weicher Puls auf jedem Schlag bei 120 BPM.
+ * Leise genug, dass man es eher spürt als hört.
  */
 export function musicBed(sec: number, sr: number): Float32Array {
   const n = Math.ceil(sec * sr);
@@ -106,14 +133,14 @@ export function musicBed(sec: number, sr: number): Float32Array {
     // Puls: kurzer Ton, der von 95 auf 48 Hz fällt
     const tb = t % beat;
     const phase = 2 * Math.PI * (48 * tb + 47 * 0.04 * (1 - Math.exp(-tb / 0.04)));
-    s += 1.6 * Math.sin(phase) * Math.exp(-tb / 0.09);
+    s += 1.0 * Math.sin(phase) * Math.exp(-tb / 0.09);
     const env = Math.min(1, i / fadeIn, (n - i) / fadeOut);
     out[i] = s * env;
   }
-  // auf -30 dBFS RMS bringen: etwa 10 dB unter den Stimmen
+  // auf -37 dBFS RMS bringen: etwa 17 dB unter den Stimmen, wie ein Musikbett im Radio (vorher -30, das war zu präsent)
   let e = 0;
   for (const v of out) e += v * v;
-  const g = 10 ** (-30 / 20) / (Math.sqrt(e / n) || 1);
+  const g = 10 ** (-37 / 20) / (Math.sqrt(e / n) || 1);
   for (let i = 0; i < n; i++) out[i]! *= g;
   return out;
 }
@@ -138,7 +165,7 @@ export function layoutLines(lines: Line[], clips: Clip[]): Layout {
 
 function encode(pcm: Float32Array, sr: number, mp3: string, tmp: string): void {
   writeFileSync(tmp, wavBytes(pcm, sr));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', String(sr), '-ac', '1', '-b:a', '64k', mp3]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', String(sr), '-ac', '1', '-b:a', '96k', mp3]);
   rmSync(tmp, { force: true });
 }
 
@@ -150,13 +177,13 @@ export function mixEpisode(lines: Line[], clips: Clip[], out: string, rel: strin
   const sr = clips[0]!.sr;
   if (clips.some(c => c.sr !== sr)) throw new Error('Unterschiedliche Abtastraten');
   const lay = layoutLines(lines, clips);
-  const voice = new Float32Array(Math.ceil(lay.total * sr));
+  const voice = roomTone(Math.ceil(lay.total * sr), sr);
   lines.forEach((l, i) => {
     const c = clips[i]!;
     const [a, b] = lay.trims[i]!;
     const g = levelGain(c.pcm.subarray(a, b));
     const start = Math.round(lay.at[i]! * sr);
-    for (let k = a; k < b; k++) voice[start + k - a] = c.pcm[k]! * g;
+    for (let k = a; k < b; k++) voice[start + k - a]! += c.pcm[k]! * g * fadeGain(k - a, b - a, sr);
     const shift = a / sr;
     const dur = (b - a) / sr;
     l.audio = {

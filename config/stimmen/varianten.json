@@ -1,0 +1,57 @@
+{
+  "fluss": {
+    "beschreibung": "Gleiche Stimmen; jede Zeile knüpft an die vorige Zeile derselben Stimme im selben Thema an, statt jedes Mal bei der Stimmprobe neu zu beginnen.",
+    "voxcpm2": { "mode": "fortsetzung", "memory": "voll" }
+  },
+  "ausdruck": {
+    "beschreibung": "Gleiche Stimmen; je Rolle kurze Stimmungsproben (Frage, Staunen, Ernst, Heiter) in der geklonten Klangfarbe, jede Zeile setzt von der Probe ihrer Stimmung aus fort.",
+    "voxcpm2": {
+      "mode": "fortsetzung",
+      "memory": "satz",
+      "moodFallback": { "warm": "heiter", "heiter": "warm", "neugierig": "ueberrascht", "nachdenklich": "ernst" },
+      "moodPrompts": {
+        "LEITUNG": {
+          "neugierig": { "style": "curious and engaged, natural rising question intonation", "text": "Und, hat das schon jemand bestätigt?" },
+          "ueberrascht": { "style": "genuinely surprised, animated, lively", "text": "Oha! Damit hätte ich jetzt nicht gerechnet." },
+          "ernst": { "style": "serious, calm and compassionate, slightly slower", "text": "Oh je. Was heißt das für die Menschen dort?" },
+          "warm": { "style": "warm and friendly, smiling, relaxed", "text": "Schön, dass du da bist. Dann legen wir los." }
+        },
+        "LAGE": {
+          "neugierig": { "style": "lively and engaged, natural intonation", "text": "Und jetzt wird es spannend: Die Entscheidung fällt heute Abend." },
+          "ueberrascht": { "style": "genuinely surprised, animated, lively", "text": "Ja, wirklich: So hoch war der Wert noch nie." },
+          "ernst": { "style": "serious, calm and compassionate, slightly slower", "text": "Die Lage bleibt angespannt, die Gespräche sind vorerst gescheitert." },
+          "heiter": { "style": "cheerful and upbeat, smiling", "text": "Gute Nachricht zum Schluss: Die Preise sind spürbar gesunken." }
+        },
+        "EINORDNUNG": {
+          "ueberrascht": { "style": "genuinely surprised, animated, lively", "text": "Und das Erstaunliche ist: Damit hat kaum jemand gerechnet." },
+          "nachdenklich": { "style": "thoughtful and measured, calm", "text": "Man muss allerdings dazusagen: Bestätigt ist das bisher nicht." },
+          "ernst": { "style": "serious, calm and compassionate, slightly slower", "text": "Für die Betroffenen ist das eine schwere Zeit." }
+        }
+      }
+    }
+  },
+  "neu": {
+    "beschreibung": "Neu entworfene Stimmen mit längeren, frei gesprochenen Stimmproben (Gespräch statt vorgelesener Satz); jede Zeile knüpft an die vorige derselben Stimme an.",
+    "voxcpm2": {
+      "mode": "fortsetzung",
+      "memory": "voll",
+      "design": {
+        "LEITUNG": {
+          "beschreibung": "A German man in his thirties with a warm, natural, slightly low voice, relaxed and conversational like a friendly podcast host talking to colleagues, natural intonation, not like an announcer",
+          "probe": "Guten Morgen! Na, dann schauen wir mal, was heute so los ist. Ich hab mir das Wichtigste angesehen, und ehrlich gesagt, da ist einiges dabei. Fangen wir gleich an?",
+          "seeds": [11, 23]
+        },
+        "LAGE": {
+          "beschreibung": "A German woman in her thirties with a clear, warm, natural voice, speaking conversationally like a radio reporter telling a colleague what happened, lively but calm, natural intonation",
+          "probe": "Also, das ist gestern Abend passiert: Die Gespräche sind geplatzt, und zwar ziemlich überraschend. Beide Seiten geben sich gegenseitig die Schuld. Heute soll es weitergehen, mal sehen.",
+          "seeds": [23, 37]
+        },
+        "EINORDNUNG": {
+          "beschreibung": "A German man in his fifties with a deep, warm, natural voice, calm and thoughtful, speaking conversationally like an experienced correspondent explaining the background, with natural pauses",
+          "probe": "Man muss das ein bisschen einordnen. Die Zahlen kommen bisher nur von einer Seite, und unabhängig bestätigt ist da noch nichts. Aber der Trend ist schon ziemlich deutlich.",
+          "seeds": [37, 41]
+        }
+      }
+    }
+  }
+}
