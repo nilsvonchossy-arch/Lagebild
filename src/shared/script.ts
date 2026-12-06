@@ -10,20 +10,36 @@ export const LEAD_IN = 0.8;
 /** Nachlauf nach der letzten Zeile, Musikbett blendet aus */
 export const TAIL = 1.8;
 
-const endsSentence = (s: string): boolean => /[.!?…:]["“”»«)]*$/.test(s.trim());
+export const endsSentence = (s: string): boolean => /[.!?…:]["“”»«)]*$/.test(s.trim());
+
+/** Gleicher Text, gleiche Schwankung: Wert zwischen -1 und 1 aus dem Text (FNV-1a), damit die Folge reproduzierbar bleibt. */
+function sway(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return ((h >>> 0) / 0xffffffff) * 2 - 1;
+}
+
+/** Zeilen, auf die man sofort antwortet oder die sofort kommen: „Ja, …“, „Genau.“, „Oha.“ */
+const QUICK = /^(ja|nein|genau|stimmt|richtig|oha|oh|moment|echt|wirklich)\b/i;
 
 /**
- * Pause vor einer Zeile in Sekunden: Antwort auf eine Frage schnell (0,3), Sprecherwechsel 0,5,
- * dieselbe Stimme im laufenden Satz fast ohne Pause, Themenwechsel 0,9, vor der Zusammenfassung 1,0.
+ * Stille vor einer Zeile in Sekunden, zwischen den Rändern der Aufnahmen (die selbst noch etwa 0,15 s
+ * Ausklang und Atem enthalten). Wie in einem echten Gespräch nicht immer gleich lang: Antwort auf eine
+ * Frage kommt schnell, „Ja, …“ und Ausrufe noch schneller, Ernstes und Nachdenkliches etwas später;
+ * dazu eine kleine Schwankung aus dem Text. Derselbe Satz einer Stimme läuft ohne Lücke weiter.
  */
 export function pauseBefore(prev: Line | undefined, cur: Line): number {
   if (!prev) return 0;
-  if (cur.kind === 'zusammenfassung' && prev.kind !== 'zusammenfassung') return 1.0;
-  if (cur.kind === 'abschluss') return prev.kind === 'abschluss' ? 0.35 : 0.6;
-  if (cur.story !== prev.story) return 0.9;
-  if (prev.role === 'LEITUNG' && cur.role !== 'LEITUNG' && /\?\s*$/.test(prev.text)) return 0.3;
-  if (prev.role !== cur.role) return 0.5;
-  return endsSentence(prev.text) ? 0.35 : 0.12;
+  const r = (v: number): number => Math.max(0, Math.round(v * 100) / 100);
+  const s = sway(`${prev.text}|${cur.text}`);
+  if (cur.kind === 'zusammenfassung' && prev.kind !== 'zusammenfassung') return 0.9;
+  if (cur.kind === 'abschluss') return prev.kind === 'abschluss' ? 0.25 : 0.55;
+  if (cur.story !== prev.story) return r(0.75 + 0.12 * s);
+  const quick = QUICK.test(cur.text.trim()) || /!\s*$/.test(prev.text);
+  const slow = cur.mood === 'ernst' || cur.mood === 'nachdenklich' ? 0.08 : 0;
+  if (prev.role === 'LEITUNG' && cur.role !== 'LEITUNG' && /\?\s*$/.test(prev.text)) return r((quick ? 0.06 : 0.14) + slow + 0.05 * s);
+  if (prev.role !== cur.role) return r((quick ? 0.16 : 0.3) + slow + 0.08 * s);
+  return endsSentence(prev.text) ? r(0.24 + slow + 0.06 * s) : 0;
 }
 
 /** Geschätzte Sprechdauer in Sekunden (deutsche Azure-Stimmen sprechen etwa 14–15 Zeichen pro Sekunde). */

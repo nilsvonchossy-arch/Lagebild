@@ -154,15 +154,31 @@ describe('Einblendungen der Demo', () => {
 describe('Drehbuch-Regeln', () => {
   const L = (role: Line['role'], text: string, story?: string, kind: Line['kind'] = role === 'LEITUNG' ? 'frage' : 'fakt'): Line => ({ role, text, kind, ...(story ? { story } : {}) });
 
-  it('setzt Pausen nach der Analyse', () => {
-    expect(pauseBefore(undefined, L('LAGE', 'A.', 'x'))).toBe(0);
-    expect(pauseBefore(L('LEITUNG', 'Ist das viel?', 'x'), L('EINORDNUNG', 'Ja.', 'x'))).toBe(0.3);
-    expect(pauseBefore(L('LAGE', 'A.', 'x'), L('EINORDNUNG', 'B.', 'x'))).toBe(0.5);
-    expect(pauseBefore(L('LAGE', 'Sandoz sagt,', 'x'), L('LAGE', 'dass …', 'x'))).toBe(0.12);
-    expect(pauseBefore(L('LAGE', 'A.', 'x'), L('LAGE', 'B.', 'x'))).toBe(0.35);
-    expect(pauseBefore(L('EINORDNUNG', 'A.', 'x'), L('LEITUNG', 'Und sonst?', 'y'))).toBe(0.9);
-    expect(pauseBefore(L('EINORDNUNG', 'A.', 'x'), L('LEITUNG', 'Also: …', undefined, 'zusammenfassung'))).toBe(1);
-    expect(pauseBefore(L('LEITUNG', 'Das ist die Lage.', undefined, 'abschluss'), L('LAGE', 'Wir bleiben dran.', undefined, 'abschluss'))).toBe(0.35);
+  it('setzt Pausen wie im Gespräch: schnell auf Fragen, länger bei Themenwechsel, nie zweimal genau gleich', () => {
+    const p = pauseBefore;
+    expect(p(undefined, L('LAGE', 'A.', 'x'))).toBe(0);
+    // Antwort auf eine Frage kommt schnell, „Ja, …“ noch schneller
+    const answer = p(L('LEITUNG', 'Ist das viel?', 'x'), L('EINORDNUNG', 'Es sind mehr als sonst.', 'x'));
+    const yes = p(L('LEITUNG', 'Ist das viel?', 'x'), L('EINORDNUNG', 'Ja, so viele wie nie.', 'x'));
+    expect(answer).toBeGreaterThanOrEqual(0.09);
+    expect(answer).toBeLessThanOrEqual(0.19);
+    expect(yes).toBeLessThan(answer);
+    // Sprecherwechsel ohne Frage, Ernstes etwas später
+    const change = p(L('LAGE', 'A.', 'x'), L('EINORDNUNG', 'B.', 'x'));
+    expect(change).toBeGreaterThanOrEqual(0.22);
+    expect(change).toBeLessThanOrEqual(0.38);
+    expect(p(L('LAGE', 'A.', 'x'), { ...L('EINORDNUNG', 'B.', 'x'), mood: 'ernst' })).toBeCloseTo(change + 0.08, 2);
+    // Derselbe Satz läuft ohne Lücke weiter, neuer Satz derselben Stimme mit Atempause
+    expect(p(L('LAGE', 'Sandoz sagt,', 'x'), L('LAGE', 'dass …', 'x'))).toBe(0);
+    expect(p(L('LAGE', 'A.', 'x'), L('LAGE', 'B.', 'x'))).toBeGreaterThan(0.15);
+    // Themenwechsel deutlich länger, aber nicht immer gleich
+    const topics = ['Und sonst?', 'Was noch?', 'Weiter geht\'s.'].map(t => p(L('EINORDNUNG', 'A.', 'x'), L('LEITUNG', t, 'y')));
+    for (const t of topics) { expect(t).toBeGreaterThanOrEqual(0.63); expect(t).toBeLessThanOrEqual(0.87); }
+    expect(new Set(topics).size).toBeGreaterThan(1);
+    // gleicher Text, gleiche Pause (reproduzierbar)
+    expect(p(L('LAGE', 'A.', 'x'), L('EINORDNUNG', 'B.', 'x'))).toBe(change);
+    expect(p(L('EINORDNUNG', 'A.', 'x'), L('LEITUNG', 'Also: …', undefined, 'zusammenfassung'))).toBe(0.9);
+    expect(p(L('LEITUNG', 'Das ist die Lage.', undefined, 'abschluss'), L('LAGE', 'Wir bleiben dran.', undefined, 'abschluss'))).toBe(0.25);
   });
 
   it('teilt Untertitel in Blöcke mit 6–10 Wörtern an Satzzeichen', () => {
@@ -288,6 +304,6 @@ describe('Ton Assistent', () => {
     expect(sc[0]!.key).toBe('_start');
     expect(sc[0]!.last).toBe(1);
     expect(sc[1]!.key).toBe(b.stories[0]!.id);
-    expect(pauseBefore(b.script[1], b.script[2]!)).toBe(0.9);
+    expect(pauseBefore(b.script[1], b.script[2]!)).toBeGreaterThanOrEqual(0.63);
   });
 });

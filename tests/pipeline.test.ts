@@ -6,13 +6,14 @@ import { applyLineVerdicts, cleanDraft, fillGaps, normalizeLineVerdict, simpleLi
 import { applyVerdicts, type Draft } from '../pipeline/editorial';
 import { extractArticle } from '../pipeline/extract';
 import { resolveExtraPlace, resolvePlace } from '../pipeline/geo';
-import { layoutLines, levelGain, musicBed, parseWav, trimBounds, wavBytes, type Clip } from '../pipeline/mix';
+import { fadeGain, layoutLines, levelGain, musicBed, parseWav, roomTone, trimBounds, wavBytes, type Clip } from '../pipeline/mix';
 import { planEpisode, targetSeconds, wantedStories, type PlanInput } from '../pipeline/plan';
 import { gdeltQuery, mergeCandidates, parseFeed, type Feed } from '../pipeline/sources';
 import { escapeXml, wordMarks } from '../pipeline/tts';
-import { earliestStart, readClips, styleFor, voxcpmJob, type VoxcpmConfig } from '../pipeline/tts-voxcpm';
+import { continues, earliestStart, promptFor, readClips, styleFor, voxcpmJob, type VoxcpmConfig } from '../pipeline/tts-voxcpm';
 import { berlinISO, berlinNow, normalizeUrl, plainText } from '../pipeline/util';
 import { migrateConfig } from '../src/shared/config';
+import { pauseBefore } from '../src/shared/script';
 import { normalizeSymbol } from '../src/shared/symbols';
 import type { Line } from '../src/shared/types';
 
@@ -409,8 +410,8 @@ describe('Mischung', () => {
   it('schneidet Stille ab und gleicht die Lautstärke an', () => {
     const sr = 24000;
     const [a, b] = trimBounds(tone(1, sr), sr);
-    expect(a / sr).toBeCloseTo(0.2 - 0.03, 2);
-    expect(b / sr).toBeCloseTo(1.2 + 0.03, 2);
+    expect(a / sr).toBeCloseTo(0.2 - 0.04, 2);
+    expect(b / sr).toBeCloseTo(1.2 + 0.12, 2);
     const quiet = tone(1, sr).map(v => v * 0.1);
     expect(levelGain(quiet)).toBeGreaterThan(levelGain(tone(1, sr)));
   });
@@ -425,16 +426,25 @@ describe('Mischung', () => {
     ];
     const lay = layoutLines(lines, [clip(1), clip(0.5), clip(1)]);
     expect(lay.at[0]).toBeCloseTo(0.8, 2);
-    expect(lay.at[1]! - lay.at[0]!).toBeCloseTo(1.06 + 0.5, 1);
-    expect(lay.at[2]! - lay.at[1]!).toBeCloseTo(0.56 + 0.3, 1);
+    expect(lay.at[1]! - lay.at[0]!).toBeCloseTo(1.16 + pauseBefore(lines[0], lines[1]!), 2);
+    expect(lay.at[2]! - lay.at[1]!).toBeCloseTo(0.66 + pauseBefore(lines[1], lines[2]!), 2);
     expect(lay.total).toBeGreaterThan(lay.at[2]! + 1);
+  });
+
+  it('füllt Pausen mit leisem Raumklang und blendet Zeilen weich ein und aus', () => {
+    const room = roomTone(48000, 48000);
+    const rms = Math.sqrt(room.reduce((a, v) => a + v * v, 0) / room.length);
+    expect(20 * Math.log10(rms)).toBeCloseTo(-62, 0);
+    expect(fadeGain(0, 48000, 48000)).toBe(0);
+    expect(fadeGain(24000, 48000, 48000)).toBe(1);
+    expect(fadeGain(47999, 48000, 48000)).toBe(0);
   });
 
   it('erzeugt ein leises Musikbett', () => {
     const bed = musicBed(2, 8000);
     expect(bed.length).toBe(16000);
     const rms = Math.sqrt(bed.reduce((a, v) => a + v * v, 0) / bed.length);
-    expect(20 * Math.log10(rms)).toBeCloseTo(-30, 0);
+    expect(20 * Math.log10(rms)).toBeCloseTo(-37, 0);
     expect(Math.abs(bed[0]!)).toBeLessThan(1e-3);
   });
 });
@@ -528,6 +538,21 @@ describe('Stimme VoxCPM2', () => {
     expect(styleFor(l, { ...cfg, mode: 'steuerbar', moods })).toBe('surprised');
     expect(styleFor({ ...l, mood: 'ernst' }, { ...cfg, mode: 'steuerbar', moods })).toBe('natural');
     expect(voxcpmJob([l], { ...cfg, mode: 'steuerbar', moods }).lines[0]!.style).toBe('surprised');
+  });
+
+  it('merkt, wenn eine Zeile den Satz derselben Stimme fortsetzt, und wählt die Stimmungsprobe', () => {
+    const a: Line = { role: 'LAGE', text: 'Sandoz nennt die Produktion nicht tragfähig,', story: 's', kind: 'fakt' };
+    const b: Line = { role: 'LAGE', text: 'wenn Regierungen nicht mehr zahlen.', story: 's', kind: 'fakt', mood: 'warm' };
+    expect(continues(a, b)).toBe(true);
+    expect(continues({ ...a, text: 'Ende.' }, b)).toBe(false);
+    expect(continues({ ...a, role: 'EINORDNUNG' }, b)).toBe(false);
+    const moodPrompts = { LAGE: { heiter: { text: 'Gute Nachricht.', style: 'cheerful' } } };
+    expect(promptFor(b, { ...cfg, moodPrompts })).toBeUndefined();
+    expect(promptFor(b, { ...cfg, moodPrompts, moodFallback: { warm: 'heiter' } })).toBe('heiter');
+    expect(promptFor({ ...b, role: 'LEITUNG' }, { ...cfg, moodPrompts, moodFallback: { warm: 'heiter' } })).toBeUndefined();
+    const job = voxcpmJob([a, b], { ...cfg, moodPrompts, moodFallback: { warm: 'heiter' } });
+    expect(job.lines[0]!.cont).toBeUndefined();
+    expect(job.lines[1]).toMatchObject({ cont: true, story: 's', prompt: 'heiter' });
   });
 
   it('startet eine 8-Minuten-Folge mit VoxCPM2 früher, damit sie bis 8 Uhr fertig ist', () => {

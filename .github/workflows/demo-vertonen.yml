@@ -23,6 +23,10 @@ on:
         description: 'Branch für das Ergebnis; leer = demo-audio bzw. demo-audio-<modus>'
         type: string
         default: ''
+      variante:
+        description: 'Stimmtest: Variante aus config/stimmen/varianten.json (leer = wie pipeline.json)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -42,16 +46,25 @@ jobs:
         run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - if: inputs.stimme == 'voxcpm2'
         uses: ./.github/actions/stimme
+      - name: Echte Stimmproben (Stimmtest)
+        if: inputs.variante != '' && inputs.stimme == 'voxcpm2'
+        run: python scripts/stimme_aufnahmen.py ${{ inputs.variante }}
       - name: Vertonen
         env:
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
-        run: node pipeline/run.ts --vertonen ${{ inputs.datei }} --out vertont --stimme ${{ inputs.stimme }} ${{ inputs.modus && format('--modus {0}', inputs.modus) || '' }}
+        run: node pipeline/run.ts --vertonen ${{ inputs.datei }} --out vertont --stimme ${{ inputs.stimme }} ${{ inputs.modus && format('--modus {0}', inputs.modus) || '' }} ${{ inputs.variante && format('--variante {0}', inputs.variante) || '' }}
       - name: Ergebnis in Branch schreiben
         if: always()
         run: |
           mkdir -p vertont/logs
           cp /tmp/lagebild-stimme/*/ergebnis.json vertont/logs/ 2>/dev/null || true
+          # Entworfene Stimmproben und Stimmungsproben (Stimmtest) mitnehmen
+          for d in stimmen proben; do
+            ls /tmp/lagebild-stimme/*/$d/*.wav >/dev/null 2>&1 && mkdir -p vertont/$d && cp /tmp/lagebild-stimme/*/$d/*.wav vertont/$d/
+          done
+          if ls stimmen-aufnahmen/*.wav >/dev/null 2>&1; then mkdir -p vertont/stimmen && cp stimmen-aufnahmen/*.wav vertont/stimmen/ && cp config/stimmen/aufnahmen-*.json vertont/stimmen/; fi
+          true
           cd vertont
           rm -f audio/*/mix.wav audio/*/stimme.wav
           BRANCH="${{ inputs.ziel }}"
