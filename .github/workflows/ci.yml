@@ -21,4 +21,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Engine-Test (Attrappen statt Modelle)
+        run: pip install --quiet numpy && npm run test:engine
       - run: npm run build

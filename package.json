@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
+    "test:engine": "python -m unittest discover -s tests -p \"test_*.py\"",
     "gen:countries": "node scripts/gen-countries.mjs",
     "update": "node pipeline/run.ts",
     "check-feeds": "node pipeline/run.ts --check-feeds",

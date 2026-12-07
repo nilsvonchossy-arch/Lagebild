@@ -13,7 +13,8 @@ Modus "fortsetzung" setzt die Stimmprobe samt Text fort (Klang am genauesten, Au
 Probe); Modus "steuerbar" nimmt nur die Klangfarbe und steuert den Ausdruck je Zeile mit "(Anweisung)Text".
 Gedächtnis ("memory"): "satz" lässt eine Zeile, die den Satz derselben Stimme fortsetzt, an deren Aufnahme
 anknüpfen (kein Neuansatz mitten im Satz); "voll" knüpft jede Zeile an die vorige Zeile derselben Stimme
-im selben Thema an, damit die Stimme nicht bei jeder Zeile wieder bei der Stimmprobe beginnt.
+im selben Thema an, damit die Stimme nicht bei jeder Zeile wieder bei der Stimmprobe beginnt. Der letzte
+Versuch einer Zeile läuft immer ohne Gedächtnis, falls die Anknüpfung selbst den Fehler auslöst.
 Stimmungsproben ("moodPrompts"): je Rolle und Stimmung ein kurzer Satz, einmal in der geklonten Klangfarbe
 mit einer Anweisung gesprochen; Zeilen dieser Stimmung setzen dann von dort aus fort (Klang aus der
 Stimmprobe, Melodie aus der Stimmungsprobe).
@@ -188,11 +189,16 @@ def main():
             (memory == "voll" and prev["story"] == line.get("story"))
             or (memory in ("satz", "voll") and line.get("cont") and prev["i"] == line["i"] - 1)
         )
-        cache = tts.merge_prompt_cache(base, " " + prev["say"] + " ", prev["feat"]) if use_mem else base
+        linked = tts.merge_prompt_cache(base, " " + prev["say"] + " ", prev["feat"]) if use_mem else base
+        attempts = int(job.get("attempts", 3))
         best = None
-        for attempt in range(1, int(job.get("attempts", 3)) + 1):
+        for attempt in range(1, attempts + 1):
             if best and time.time() - t_gen > limit:
                 break
+            # Letzter Versuch ohne Gedächtnis: Stört die Anknüpfung selbst (seltsames Ende der vorigen Zeile),
+            # scheitern sonst alle Versuche gleich und die ganze Folge kommt ohne Audiodatei
+            mem = use_mem and not (attempts > 1 and attempt == attempts)
+            cache = linked if mem else base
             torch.manual_seed(int(job.get("seed", 7)) + 1000 * attempt + n)
             ts = time.time()
             wav, _, feat = tts.generate_with_prompt_cache(
@@ -206,14 +212,14 @@ def main():
             sf.write(tmp, audio, sr, subtype="PCM_16")
             check, bounds = listen(tmp, line["ref"])
             score = (len([p for p in check["probleme"] if p.startswith(HARD)]), len(check["probleme"]), check["zeichenfehler_pct"])
-            cand = {"tmp": tmp, "check": check, "bounds": bounds, "dur": round(len(audio) / sr, 2), "attempt": attempt, "score": score, "sec": round(time.time() - ts, 1), "feat": feat}
+            cand = {"tmp": tmp, "check": check, "bounds": bounds, "dur": round(len(audio) / sr, 2), "attempt": attempt, "score": score, "sec": round(time.time() - ts, 1), "feat": feat, "mem": mem}
             if best is None or score < best["score"]:
                 if best:
                     os.remove(best["tmp"])
                 best = cand
             else:
                 os.remove(tmp)
-            log(f"{n + 1}/{len(job['lines'])} {role}{' (Gedächtnis)' if use_mem else ''}{' (Probe ' + line['prompt'] + ')' if line.get('prompt') else ''} Versuch {attempt}: {cand['sec']} s, {check['zeichenfehler_pct']} % {'; '.join(check['probleme']) or 'ok'}")
+            log(f"{n + 1}/{len(job['lines'])} {role}{' (Gedächtnis)' if mem else ''}{' (Probe ' + line['prompt'] + ')' if line.get('prompt') else ''} Versuch {attempt}: {cand['sec']} s, {check['zeichenfehler_pct']} % {'; '.join(check['probleme']) or 'ok'}")
             if check["ok"]:
                 break
         hard = [p for p in best["check"]["probleme"] if p.startswith(HARD)]
@@ -226,7 +232,7 @@ def main():
         results.append({
             "i": line["i"], "ok": not hard, "file": os.path.basename(path), "dur": best["dur"], "bounds": best["bounds"],
             "attempts": best["attempt"], "cer": best["check"]["zeichenfehler_pct"], "problems": best["check"]["probleme"],
-            "transcript": best["check"]["mitschrift"], "memory": use_mem, "prompt": line.get("prompt"),
+            "transcript": best["check"]["mitschrift"], "memory": best["mem"], "prompt": line.get("prompt"),
         })
     calc = time.time() - t_gen
     audio_s = sum(r["dur"] for r in results)
