@@ -17,6 +17,8 @@ const MEDIA = Symbol('media');
 const FRANKFURT: [number, number] = [8.68, 50.11];
 /** Untertitel erscheinen so viele Sekunden vor der Stimme */
 const LEAD = 0.12;
+/** Systemstimme: Die Pausen aus pauseBefore rechnen mit Atem und Ausklang am Rand jeder Aufnahme; die Systemstimme hat beides nicht. */
+const SPEECH_GAP = 0.15;
 /** Wie lange Einblendungen stehen bleiben (ms bei normalem Tempo) */
 const HOLD = { comparison: 5200, deadline: 4200, image: 5600, symbol: 2600 };
 const VISUAL = new Set<Cue['kind']>(['comparison', 'deadline', 'image']);
@@ -285,7 +287,7 @@ export class Player {
         const sc = this.sceneOfLine[i]!;
         if (sc !== this.sceneIdx) this.enterScene(my, sc, i, instant && i === from);
         if (this.mode === 'file') await this.until(my, (l.audio?.at ?? 0) - LEAD);
-        else await this.wait(my, (i === from ? (i === 0 ? LEAD_IN : 0.2) : pauseBefore(lines[i - 1], l)) * 1000);
+        else await this.wait(my, (i === from ? (i === 0 ? LEAD_IN : 0.2) : pauseBefore(lines[i - 1], l) + SPEECH_GAP) * 1000);
         this.lineIdx = i;
         this.lineStart(i);
         if (this.mode === 'file') await this.followFile(my, i);

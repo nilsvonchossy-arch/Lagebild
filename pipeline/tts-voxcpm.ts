@@ -53,9 +53,9 @@ export function promptFor(l: Line, cfg: VoxcpmConfig): Mood | undefined {
   return f && own[f] ? f : undefined;
 }
 
-/** Setzt die Zeile den Satz der vorigen Zeile derselben Stimme fort (vorige endet mit Komma o. Ä.)? */
+/** Setzt die Zeile den Satz der vorigen Zeile derselben Stimme fort (vorige endet mit Komma o. Ä.)? Gleiche Regel wie pauseBefore (Untertiteltext). */
 export function continues(prev: Line | undefined, cur: Line): boolean {
-  return Boolean(prev && prev.role === cur.role && prev.story === cur.story && !endsSentence(prev.say ?? prev.text));
+  return Boolean(prev && prev.role === cur.role && prev.story === cur.story && !endsSentence(prev.text));
 }
 
 /** Anweisung für die Stimme: nur im Modus „steuerbar“, neutral ohne eigene Anweisung fällt auf "neutral" zurück. */

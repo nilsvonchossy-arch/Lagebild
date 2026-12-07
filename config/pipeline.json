@@ -20,15 +20,15 @@
     "voices": {
       "LEITUNG": {
         "ref": "config/stimmen/voxcpm2/LEITUNG.wav",
-        "text": "Guten Morgen. Wir gehen die Lage gemeinsam durch, Punkt für Punkt, ruhig und der Reihe nach."
+        "text": "Selbst der große Chipgigant aus Kalifornien kam dabei ins Wanken. Angeblich wird der neue Parkour ziemlich anspruchsvoll. Würdest du das eher als hell oder als dunkel einstufen?"
       },
       "LAGE": {
         "ref": "config/stimmen/voxcpm2/LAGE.wav",
-        "text": "Hier ist der aktuelle Stand: In mehreren Städten wird heute gewählt, und die Beteiligung ist bisher hoch."
+        "text": "Also, das ist gestern Abend passiert: Die Gespräche sind geplatzt, und zwar ziemlich überraschend. Beide Seiten geben sich gegenseitig die Schuld. Heute soll es weitergehen, mal sehen."
       },
       "EINORDNUNG": {
         "ref": "config/stimmen/voxcpm2/EINORDNUNG.wav",
-        "text": "Wichtig ist der Zusammenhang: Die Angaben stammen von den Behörden und sind noch nicht unabhängig bestätigt."
+        "text": "Man muss das ein bisschen einordnen. Die Zahlen kommen bisher nur von einer Seite, und unabhängig bestätigt ist da noch nichts. Aber der Trend ist schon ziemlich deutlich."
       }
     },
     "cfg": 2.0,
@@ -39,6 +39,7 @@
     "dtype": "float32",
     "maxMinutes": 190,
     "mode": "fortsetzung",
+    "memory": "voll",
     "moods": {
       "neutral": "natural, conversational",
       "neugierig": "curious, engaged",
